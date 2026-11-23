@@ -12,6 +12,7 @@ pytest 自动收集 `datas/` 下的 YAML 文件并参数化执行，Allure 生�
 - **自动收集**：`datas/*.yaml` 自动参数化成 pytest 用例，一个文件即一条用例
 - **关键字驱动**：`request` / `response` / `extract` 三个关键字覆盖"发请求 → 校验响应 → 提取变量"
 - **多环境**：`config/env.yaml` 中按环境区分 `base_url`、`timeout`，用 `TEST_ENV` 环境变量切换
+- **多域名**：`url` 也可直接写完整 `http(s)` 地址，同一套件内可混合测试多个域名或第三方公开 API
 - **三种断言**：HTTP 状态码、JSON 子集递归断言、响应文本通配符断言
 - **变量链路**：jsonpath / 正则提取响应数据为变量，通过 `${变量名}` 在后续请求参数、请求体、请求头、断言期望值中复用
 - **日志完善**：控制台实时日志 + 文件日志（`logs/pytest.log`），均在 `pytest.ini` 统一配置
@@ -36,6 +37,7 @@ pytest project1/
 ├── datas/                       # ★ YAML 测试用例（自动收集执行）
 │   ├── article_detail.yaml
 │   ├── home_index.yaml
+│   ├── JSONPlaceholder.yaml
 │   ├── login.yaml
 │   ├── login_wrong_pwd.yaml
 │   └── search_by_category.yaml
@@ -86,14 +88,25 @@ pytest                              # 运行全部用例
 pytest testcases/test_api.py -v     # 查看每条用例名
 ```
 
-### 3. 切换环境
+### 3. 只运行某一条用例
+
+用 `-k` 按用例名/文件名做关键词过滤：
+
+```bash
+pytest -k JSONPlaceholder -v            # 只跑 JSONPlaceholder.yaml
+pytest -k "login or home_index" -v      # 同时跑多个文件
+pytest -k "not login" -v                # 排除登录相关用例
+pytest --collect-only -q                # 先看有哪些用例（以及完整 id）
+```
+
+### 4. 切换环境
 
 ```bash
 set TEST_ENV=prod && pytest         # Windows CMD
 $env:TEST_ENV="prod"; pytest        # PowerShell
 ```
 
-### 4. 查看 Allure 报告
+### 5. 查看 Allure 报告
 
 ```bash
 pytest                                        # 结果写入 report/allure-results
@@ -178,6 +191,40 @@ steps:
               name: ${cate_name}          # 提取的变量作为 JSON 断言期望值
 ```
 
+### 5.6 测试第三方公开接口
+
+`url` 以 `http` 开头时会**直接使用、不再拼接 `base_url`**，因此可以直接测试公网 API（如 JSONPlaceholder、httpbin 等）：
+
+```yaml
+name: JSONPlaceholder-文章查询与创建
+steps:
+  - request:
+      method: GET
+      url: https://jsonplaceholder.typicode.com/posts/1
+      timeout: 15
+  - response:
+      status_code: 200
+      json: { id: 1, userId: 1 }
+  - extract:
+      post_title: { type: jsonpath, expr: $.title }
+  - request:
+      method: POST
+      url: https://jsonplaceholder.typicode.com/posts
+      json:
+        title: ${post_title}
+        body: 来自自动化测试
+        userId: 1
+  - response:
+      status_code: 201
+      json: { id: 101, userId: 1 }
+```
+
+注意事项：
+
+- **随机/动态字段**（随机图片 URL、随机名言、时间戳等）不要断言具体值，只断言固定结构（如 `status: success`）或改用 `text` 通配符；
+- 接口返回**非空数组**且长度不固定时，不要整体断言（数组断言是"长度 + 逐项"全量比较）；
+- 公网服务可能限流或波动，建议设置合理的 `timeout`，避免高频运行。
+
 ---
 
 ## 六、执行流程
@@ -207,8 +254,10 @@ pytest
 | `article_detail.yaml` | 文章详情 + 上/下一篇联动 | 多步骤串联、提取值跨请求校验 |
 | `login.yaml` | 登录成功 + 未鉴权访问受限接口 | POST JSON 请求体、多步骤串联 |
 | `login_wrong_pwd.yaml` | 密码错误、密码格式不合法 | 负向用例、错误码断言 |
+| `JSONPlaceholder.yaml` | JSONPlaceholder 公开接口：GET 详情 → 提取标题 → POST 创建 | 完整 URL、jsonpath 提取、POST 请求体、201 状态码断言 |
 
-> 内置用例针对演示环境 `http://116.62.63.211/shop/api.php`（公开学习用商城接口）。
+> 其中前 5 条用例针对演示环境 `http://116.62.63.211/shop/api.php`（公开学习用商城接口）；
+> `JSONPlaceholder.yaml` 通过完整 URL 访问第三方公开 API（[JSONPlaceholder](https://jsonplaceholder.typicode.com)），用于演示真实公网接口测试。
 
 ---
 
@@ -219,6 +268,7 @@ pytest
 3. **断言是子集比较**：`json` 只校验用例写明的字段，响应多出的字段不影响结果；这可以避免接口新增字段导致用例大面积失败。
 4. **演示环境接口契约**：该商城登录接口成功时只返回 `code:0/msg:登录成功`，不返回 `token`/`username`，且未登录访问 `user/index` 等一律返回 `code:-1000 非法访问`，所以内置用例只覆盖公开接口与失败分支。换成真实项目接口后，可按 5.5 的写法补充 token 提取与鉴权链路。
 5. **演示账号**：用例中的账号密码是演示环境的公开测试账号，仅用于学习。
+6. **公网接口的稳定性**：JSONPlaceholder 等第三方公开接口存在限流与波动，建议设置合理的 `timeout` 并在 CI 中控制运行频率；遇到 5xx/超时先确认服务端状态。
 
 ---
 
