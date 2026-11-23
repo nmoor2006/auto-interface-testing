@@ -1,0 +1,33 @@
+name: JSONPlaceholder-文章查询与创建
+description: 演练 GET 详情、jsonpath 提取、POST 创建与 201 断言
+steps:
+  - request:
+      method: GET
+      url: https://jsonplaceholder.typicode.com/posts/1
+      timeout: 15
+
+  - response:
+      status_code: 200
+      json:
+        id: 1
+        userId: 1
+
+  - extract:
+      post_title:
+        type: jsonpath
+        expr: $.title
+
+  - request:
+      method: POST
+      url: https://jsonplaceholder.typicode.com/posts
+      json:
+        title: ${post_title}
+        body: 来自自动化测试
+        userId: 1
+
+  - response:
+      status_code: 201
+      json:
+        id: 101
+        userId: 1
+        body: 来自自动化测试
