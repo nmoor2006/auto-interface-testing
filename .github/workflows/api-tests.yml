@@ -13,8 +13,44 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    name: pytest
+  # ── 框架自身单测：只测框架代码，不联网，秒级完成 ──
+  unit-tests:
+    name: 框架单测
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: 执行框架单测
+        run: |
+          mkdir -p report
+          python -m pytest tests -o addopts="" -v --junitxml=report/unit-junit.xml
+
+      - name: 上传单测报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-reports
+          path: report/unit-junit.xml
+          retention-days: 14
+
+  # ── 接口用例：调用真实接口，生成 Allure 报告 ──
+  api-tests:
+    name: 接口用例
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -45,7 +81,7 @@ jobs:
           TEST_ENV: test          # 对应 config/env.yaml 里的环境
         run: |
           mkdir -p report logs
-          pytest -v --junitxml=report/junit.xml
+          pytest testcases -v --junitxml=report/junit.xml
 
       - name: 生成 Allure 报告
         if: always()              # 测试失败也生成报告
