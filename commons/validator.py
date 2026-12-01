@@ -7,8 +7,9 @@ def _assert_json_subset(expected:dict,actual:dict,path:str="$")->None:
     """递归断言expected是actual的子集"""
     for key,value in expected.items():
         current_path=f"{path}.{key}"
+        
         if key not in actual:
-            raise AssertionError(f"响应JSON缺少字段：{current_path}")
+            raise AssertionError(f"响应JSON缺少字段：{current_path}")#current_path是用来定位错误的
 
         """
         处理了两种复杂类型：字典（dict）和列表（list）
@@ -28,12 +29,14 @@ def _assert_json_subset(expected:dict,actual:dict,path:str="$")->None:
 
             for i,(exp_item,act_item) in enumerate(zip(value,actual[key])):
                 if isinstance(exp_item,dict):
-                    _assert_json_subset(exp_item,act_item,f"{current_path}[{i}]")
+                    _assert_json_subset(exp_item,act_item,f"{current_path}[{i}]")#如果队列里面是字典，就再调用一次函数
                 else:
+                    #如果不是字典，就直接可以比较值了
                     if exp_item!=act_item:
                         raise AssertionError(f"{current_path}[{i}] 期望 {exp_item}，实际 {act_item}")
 
         else:
+            #最终比较的还是对应的值
             if value != actual[key]:
                 raise AssertionError(f"值不匹配：{current_path} 期望 {value}，实际 {actual[key]}")
 
