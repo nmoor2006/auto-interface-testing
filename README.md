@@ -43,11 +43,21 @@ pytest project1/
 │   └── search_by_category.yaml
 ├── testcases/
 │   └── test_api.py              # pytest 入口：参数化 datas/*.yaml
+├── tests/                       # ★ 框架单元测试（纯本地，不依赖网络）
+│   ├── conftest.py              # 公共 fixture（runner）
+│   ├── test_extractor.py        # 数据提取（jsonpath / 正则）
+│   ├── test_runner_dispatch.py  # 关键字分发
+│   ├── test_runner_extract.py   # extract 步骤（伪造响应）
+│   ├── test_runner_request.py   # 请求构造与 URL 拼接（monkeypatch）
+│   ├── test_runner_variables.py # ${变量} 替换
+│   └── test_validator.py        # JSON 子集断言
 ├── logs/                        # 运行日志（已 gitignore）
 ├── report/                      # Allure 结果（已 gitignore）
 ├── conftest.py                  # 日志初始化
 ├── pytest.ini                   # pytest 配置（Allure、日志格式）
-├── requirements.txt             # 依赖清单
+├── pyproject.toml               # ruff / mypy 静态检查配置
+├── requirements.txt             # 运行时依赖
+├── requirements-dev.txt         # 开发依赖（ruff、mypy，版本锁定）
 └── README.md
 ```
 
@@ -63,6 +73,28 @@ pip install -r requirements.txt
 ```
 
 依赖：`pytest`、`requests`、`PyYAML`、`jsonpath`、`allure-pytest`。
+
+### 开发依赖与静态检查（可选，改框架代码时需要）
+
+如果想改框架代码（`commons/`、`core/`、`tests/` 等），先安装开发依赖：
+
+```bash
+pip install -r requirements-dev.txt
+```
+
+在本地执行与 CI 相同的检查（建议提交前跑一遍）：
+
+```bash
+ruff check .                  # 代码风格检查（规则见 pyproject.toml）
+ruff format . --check         # 格式检查（去掉 --check 可自动格式化）
+mypy core commons config      # 类型检查
+pytest tests -o addopts=""    # 框架单元测试（35 条，纯本地不发网络请求）
+```
+
+- 以上检查与 GitHub Actions 的“框架单测”job 一一对应，**任何一项失败 CI 都会变红**；
+- `-o addopts=""` 用于临时去掉 `pytest.ini` 里的 Allure 参数，避免单测结果混入 `report/allure-results`；
+- 版本锁定在 `requirements-dev.txt`（`ruff`、`mypy`），规则配置在 `pyproject.toml`；
+- 接口用例（`datas/*.yaml`）仍用 `pytest` / `pytest testcases -v` 运行，由第二个 job 执行。
 
 ---
 
