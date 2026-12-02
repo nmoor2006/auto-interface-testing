@@ -1,0 +1,21 @@
+# 代码质量工具配置：ruff（风格/导入/明显 bug）+ mypy（类型检查）
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+extend-exclude = ["report", "logs", ".ruff_cache"]
+
+[tool.ruff.lint]
+# E4/E7/E9：pycodestyle 基础错误；F：pyflakes；I：导入排序；UP：过时写法；B：潜在 bug
+select = ["E4", "E7", "E9", "F", "I", "UP", "B"]
+# 说明：E501（行太长）暂不开启，中文注释较多；后续可用 line-length 调优后再加回
+
+[tool.ruff.lint.isort]
+known-first-party = ["commons", "config", "core", "testcases", "tests"]
+
+[tool.mypy]
+python_version = "3.13"
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_unused_ignores = true
+exclude = "(^|/)(report|logs|\\.ruff_cache|\\.pytest_cache)(/|$)"
