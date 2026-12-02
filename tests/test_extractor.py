@@ -1,4 +1,5 @@
-from commons.extractor import extract_by_jsonpath,extract_by_regex
+from commons.extractor import extract_by_jsonpath, extract_by_regex
+
 
 def test_jsonpath_found():
     data={"data":{"token":"abc123"}}

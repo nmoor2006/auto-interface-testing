@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 
+
 class Settings:
     BASE_DIR=Path(__file__).resolve().parent.parent#resolve()是把文件路径转化为绝对路径
     DATA_DIR=BASE_DIR/"datas"

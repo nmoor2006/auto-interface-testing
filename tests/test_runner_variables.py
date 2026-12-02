@@ -1,5 +1,3 @@
-import pytest
-from core.runner import Runner
 
 def test_repalce_simple(runner):
     runner.context["token"]="abc"

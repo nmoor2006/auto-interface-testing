@@ -1,6 +1,7 @@
-import pytest
 import logging
-from config.settings import settings
+
+import pytest
+
 
 @pytest.fixture(scope="session",autouse=True)
 def setup_logging():

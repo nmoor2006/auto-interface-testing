@@ -1,8 +1,7 @@
 import logging
 
-import pytest
-
 from core.runner import Runner
+
 
 def test_execute_step_dispatches_request(runner, monkeypatch):
     called = {}

@@ -1,5 +1,7 @@
 import pytest
+
 from core.runner import Runner
+
 
 @pytest.fixture
 def runner():

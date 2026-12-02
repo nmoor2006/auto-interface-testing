@@ -1,9 +1,11 @@
-import yaml
 from pathlib import Path
 from typing import Any
 
+import yaml
+
+
 def read_yaml(file_path:str)->Any:
-    with open(file_path,"r",encoding="utf-8") as f:
+    with open(file_path,encoding="utf-8") as f:
         return yaml.safe_load(f)#yaml文件经过 yaml.safe_load 解析后，得到的是一个 Python 字典
 
 def load_env_config(env:str)->dict:

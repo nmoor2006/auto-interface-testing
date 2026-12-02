@@ -1,6 +1,6 @@
-import pytest
 
 from core.runner import Runner
+
 
 class FakeResponse:
     """占位响应对象：_do_request 会把它原样存进 context"""

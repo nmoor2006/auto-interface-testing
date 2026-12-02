@@ -2,8 +2,9 @@
 封装 requests.request，统一处理超时、日志、异常。
 """
 
-import requests
 import logging
+
+import requests
 
 logger=logging.getLogger(__name__) #__name__ 是 Python 的一个内置变量，表示当前模块的名称
 

@@ -1,9 +1,10 @@
-import pytest
 import allure
-from pathlib import Path
-from commons.yaml_loader import read_yaml,load_env_config
-from core.runner import Runner
+import pytest
+
+from commons.yaml_loader import load_env_config, read_yaml
 from config.settings import settings
+from core.runner import Runner
+
 
 def get_all_yaml_cases():
     data_dir=settings.DATA_DIR

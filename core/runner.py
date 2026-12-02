@@ -1,10 +1,9 @@
 import logging
-from typing import Any,Dict
+from typing import Any
+
+from commons.extractor import extract_by_jsonpath, extract_by_regex
 from commons.requestor import send_request
 from commons.validator import validate_response
-from commons.extractor import extract_by_jsonpath, extract_by_regex
-from commons.yaml_loader import load_env_config
-from config.settings import settings
 
 logger=logging.getLogger(__name__)
 
@@ -13,13 +12,13 @@ class Runner:
         self.env_config=env_config
         self.base_url=env_config.get("base_url","")
         self.timeout=env_config.get("timeout",10)
-        self.context={}
+        self.context: dict[str, Any]={}
 
     def run(self,steps:list):
         for step in steps:
             self._execute_step(step)
 
-    def _execute_step(self,step:list):
+    def _execute_step(self,step:dict):
         for keyword,params in step.items():
           if keyword=="request":
               self._do_request(params)
@@ -49,7 +48,7 @@ class Runner:
 
         resp=send_request(method,url,**params)
         self.context["response"]=resp
-        logger.info(f"当前响应对象已存入 context['response']")
+        logger.info("当前响应对象已存入 context['response']")
 
     def _do_validate(self,params:dict):
         resp=self.context.get("response")
@@ -77,7 +76,7 @@ class Runner:
                 raise ValueError(f"extract 规则格式有误，应为字典：{var_name}={rule}")
 
             extract_type=rule.get("type","jsonpath")
-            expr=rule.get("expr")
+            expr: Any=rule.get("expr")
 
             if extract_type == "jsonpath":
                 value = extract_by_jsonpath(resp.json(), expr)

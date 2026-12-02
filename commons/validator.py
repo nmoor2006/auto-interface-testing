@@ -1,5 +1,4 @@
 import logging
-from typing import Any
 
 logger=logging.getLogger(__name__)
 
@@ -27,7 +26,7 @@ def _assert_json_subset(expected:dict,actual:dict,path:str="$")->None:
             if len(value)!=len(actual[key]):
                 raise AssertionError(f"数组长度不匹配：{current_path}")
 
-            for i,(exp_item,act_item) in enumerate(zip(value,actual[key])):
+            for i,(exp_item,act_item) in enumerate(zip(value,actual[key],strict=True)):
                 if isinstance(exp_item,dict):
                     _assert_json_subset(exp_item,act_item,f"{current_path}[{i}]")#如果队列里面是字典，就再调用一次函数
                 else:
@@ -40,7 +39,7 @@ def _assert_json_subset(expected:dict,actual:dict,path:str="$")->None:
             if value != actual[key]:
                 raise AssertionError(f"值不匹配：{current_path} 期望 {value}，实际 {actual[key]}")
 
-def validate_response(response,expected_status:int=None,expected_json:dict=None,expected_text:str=None)->None:
+def validate_response(response,expected_status:int | None=None,expected_json:dict | None=None,expected_text:str | None=None)->None:
     if expected_status is not None:
         assert response.status_code==expected_status,\
             f"状态码不匹配：期望{expected_status}"

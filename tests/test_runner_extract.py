@@ -1,5 +1,6 @@
 import pytest
 
+
 class FakeResponse:
      """伪造的 requests.Response：只实现 _do_extract 用到的两个成员"""
      def __init__(self,paylaod=None,text=""):
