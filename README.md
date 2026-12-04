@@ -1,8 +1,8 @@
 # 接口自动化测试框架（pytest + YAML + Allure）
 
-一个**数据驱动 + 关键字驱动**的接口自动化测试框架：测试用例用 YAML 描述（请求、断言、变量提取），
-pytest 自动收集 `datas/` 下的 YAML 文件并参数化执行，Allure 生成可视化报告。
-新增接口用例只需写 YAML，不用改代码。
+一个**数据驱动 + 关键字驱动**的接口自动化测试框架：测试用例用 YAML 描述（请求、断言、变量提取、生命周期），
+pytest 自动收集 `datas/` 下的 YAML 文件并参数化执行，Allure 生成可视化报告，GitHub Actions 提供双 job CI
+（框架单测 + 接口用例，含 ruff / mypy 静态门禁）。新增接口用例只需写 YAML，不用改代码。
 
 ---
 
@@ -17,6 +17,9 @@ pytest 自动收集 `datas/` 下的 YAML 文件并参数化执行，Allure 生�
 - **变量链路**：jsonpath / 正则提取响应数据为变量，通过 `${变量名}` 在后续请求参数、请求体、请求头、断言期望值中复用
 - **日志完善**：控制台实时日志 + 文件日志（`logs/pytest.log`），均在 `pytest.ini` 统一配置
 - **Allure 报告**：每条用例自动生成 Allure 结果，失败时附带完整请求/响应日志
+- **用例级 Session 复用**：同一条用例内的多个请求共享 Cookie 与连接池，登录态自动延续
+- **用例生命周期**：YAML 支持 `setup`（前置）/ `steps`（主流程）/ `teardown`（清理，无论成败都执行）
+- **静态门禁 + CI**：`ruff` 风格检查 + `mypy` 类型检查，GitHub Actions 双 job 自动执行
 
 ---
 
@@ -40,7 +43,8 @@ pytest project1/
 │   ├── JSONPlaceholder.yaml
 │   ├── login.yaml
 │   ├── login_wrong_pwd.yaml
-│   └── search_by_category.yaml
+│   ├── search_by_category.yaml
+│   └── session_demo.yaml
 ├── testcases/
 │   └── test_api.py              # pytest 入口：参数化 datas/*.yaml
 ├── tests/                       # ★ 框架单元测试（纯本地，不依赖网络）
@@ -48,11 +52,15 @@ pytest project1/
 │   ├── test_extractor.py        # 数据提取（jsonpath / 正则）
 │   ├── test_runner_dispatch.py  # 关键字分发
 │   ├── test_runner_extract.py   # extract 步骤（伪造响应）
+│   ├── test_runner_lifecycle.py # 用例生命周期与 Session（setup/teardown、close）
 │   ├── test_runner_request.py   # 请求构造与 URL 拼接（monkeypatch）
 │   ├── test_runner_variables.py # ${变量} 替换
 │   └── test_validator.py        # JSON 子集断言
 ├── logs/                        # 运行日志（已 gitignore）
 ├── report/                      # Allure 结果（已 gitignore）
+├── .github/
+│   └── workflows/
+│       └── api-tests.yml        # CI：双 job（框架单测 + 接口用例，含 ruff/mypy）
 ├── conftest.py                  # 日志初始化
 ├── pytest.ini                   # pytest 配置（Allure、日志格式）
 ├── pyproject.toml               # ruff / mypy 静态检查配置
@@ -88,7 +96,7 @@ pip install -r requirements-dev.txt
 ruff check .                  # 代码风格检查（规则见 pyproject.toml）
 ruff format . --check         # 格式检查（去掉 --check 可自动格式化）
 mypy core commons config      # 类型检查
-pytest tests -o addopts=""    # 框架单元测试（35 条，纯本地不发网络请求）
+pytest tests -o addopts=""    # 框架单元测试（39 条，纯本地不发网络请求）
 ```
 
 - 以上检查与 GitHub Actions 的“框架单测”job 一一对应，**任何一项失败 CI 都会变红**；
@@ -154,10 +162,15 @@ allure serve report/allure-results            # 启动本地报告服务
 ```yaml
 name: 用例名称
 description: 用例说明
-steps:
-  - request: { ... }      # 发请求
-  - response: { ... }     # 校验上一个请求的响应
-  - extract: { ... }      # 从上个响应提取变量
+setup:                     # 可选：前置步骤（登录、造数据）
+  - request: { ... }
+  - response: { ... }
+steps:                     # 必填：主流程
+  - request: { ... }       # 发请求
+  - response: { ... }      # 校验上一个请求的响应
+  - extract: { ... }       # 从上个响应提取变量
+teardown:                  # 可选：清理步骤（登出、删数据），无论成败都执行
+  - request: { ... }
 ```
 
 ### 5.2 request（请求）
@@ -257,6 +270,32 @@ steps:
 - 接口返回**非空数组**且长度不固定时，不要整体断言（数组断言是"长度 + 逐项"全量比较）；
 - 公网服务可能限流或波动，建议设置合理的 `timeout`，避免高频运行。
 
+### 5.7 Session 复用与用例生命周期
+
+**Session 复用**：每一条用例对应一个 `Runner`，`Runner` 内置一个 `requests.Session`；
+同一条用例内的多个 `request` 自动复用同一个 Session，因此：
+
+- Cookie 自动保存/回传（登录后无需手动拼 `Cookie` / `token`）；
+- 复用 TCP/TLS 连接，多请求用例更快；
+- 想统一加 `headers`、超时、代理、重试，改这一个 Session 即可。
+
+**用例生命周期**：`setup` → `steps` → `teardown` 依次执行，`teardown` 放在 `finally` 中，
+**即使 `steps` 断言失败也会执行**，最后自动 `session.close()` 释放连接。
+
+```yaml
+name: Session 复用演示
+setup:
+  - request: { method: GET, url: https://httpbin.org/get }
+steps:
+  - request: { method: GET, url: https://httpbin.org/cookies/set?session_id=abc123 }
+  - request: { method: GET, url: https://httpbin.org/cookies }
+  - response: { status_code: 200, json: { cookies: { session_id: abc123 } } }
+teardown:
+  - request: { method: GET, url: https://httpbin.org/cookies/delete?session_id }
+```
+
+> 注意：`run()` 结束后 Session 已关闭，`Runner` 不可复用；`test_api.py` 每条用例都新建 Runner，因此无需手动管理。
+
 ---
 
 ## 六、执行流程
@@ -265,10 +304,12 @@ steps:
 pytest
   └── testcases/test_api.py            # 参数化 datas/*.yaml
         └── yaml_loader.read_yaml()    # 读取用例
-              └── Runner.run(steps)    # 逐步骤执行
-                    ├── request  → 变量替换 → 拼接 base_url → requestor.send_request() → 响应存入 context
+              └── Runner.run(steps, setup, teardown)   # setup → steps → teardown（finally 保证清理）
+                    ├── Runner 持有 requests.Session（同用例共享 cookie / 连接池）
+                    ├── request  → 变量替换 → 拼接 base_url → send_request(session=...) → 响应存入 context
                     ├── response → 取出 context['response'] → validator.validate_response()
-                    └── extract  → extractor 提取 → 写入 context，供后续 ${变量} 使用
+                    ├── extract  → extractor 提取 → 写入 context，供后续 ${变量} 使用
+                    └── finally  → 执行 teardown → session.close()
 ```
 
 - `core/runner.py` 负责关键字分发与 `${变量}` 递归替换（支持 dict / list / str 嵌套结构）
@@ -287,9 +328,10 @@ pytest
 | `login.yaml` | 登录成功 + 未鉴权访问受限接口 | POST JSON 请求体、多步骤串联 |
 | `login_wrong_pwd.yaml` | 密码错误、密码格式不合法 | 负向用例、错误码断言 |
 | `JSONPlaceholder.yaml` | JSONPlaceholder 公开接口：GET 详情 → 提取标题 → POST 创建 | 完整 URL、jsonpath 提取、POST 请求体、201 状态码断言 |
+| `session_demo.yaml` | httpbin：Set-Cookie → 复用 Session 读回 Cookie → teardown 删除 | setup/steps/teardown 生命周期、用例级 Session 复用 |
 
 > 其中前 5 条用例针对演示环境 `http://116.62.63.211/shop/api.php`（公开学习用商城接口）；
-> `JSONPlaceholder.yaml` 通过完整 URL 访问第三方公开 API（[JSONPlaceholder](https://jsonplaceholder.typicode.com)），用于演示真实公网接口测试。
+> `JSONPlaceholder.yaml` 访问 [JSONPlaceholder](https://jsonplaceholder.typicode.com)，`session_demo.yaml` 访问 [httpbin](https://httpbin.org)，均通过完整 URL 演示第三方公开接口与 Session 复用。
 
 ---
 
@@ -308,8 +350,9 @@ pytest
 
 - 新增关键字：`db`（数据库校验）、`script`（自定义脚本）、`sleep`（等待）
 - 用例内数据驱动：一份 YAML 支持多组参数
-- 前置/后置操作、用例间依赖与执行顺序控制
+- 用例间依赖与跨用例共享登录态（会话级夹具）
 - 断言增强：正则匹配、JSON Schema 校验、数组"包含"断言
+- Mock 能力（responses 拦截）、请求/响应信息写入 Allure、日志脱敏
 - 与接口文档（Swagger/YApi）打通，自动生成 YAML 用例模板
 
 ---

@@ -30,10 +30,11 @@ python -m pytest tests/test_runner_extract.py::test_extract_multiple_variables -
 | `test_validator.py` | `commons/validator.py` | JSON 子集断言与异常信息 |
 | `test_runner_variables.py` | `core/runner.py` | `${变量}` 递归替换 |
 | `test_runner_extract.py` | `core/runner.py` | `_do_extract`（伪造响应，不联网） |
+| `test_runner_lifecycle.py` | `core/runner.py` | `run()` 生命周期与 Session（setup/teardown、close、session 传递） |
 | `test_runner_request.py` | `core/runner.py` | `_do_request`（monkeypatch 拦截 `send_request`，测 URL 拼接与参数传递） |
 | `test_runner_dispatch.py` | `core/runner.py` | `_execute_step` 关键字分发 |
 
-共 35 条用例，与 `testcases/` 下依赖网络的接口用例完全解耦。
+共 39 条用例，与 `testcases/` 下依赖网络的接口用例完全解耦。
 
 ## 编写约定
 
