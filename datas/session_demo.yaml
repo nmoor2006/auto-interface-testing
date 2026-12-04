@@ -1,0 +1,33 @@
+name: Session 复用与生命周期演示
+description: setup 先执行，steps 内两个请求复用同一 Session 的 cookie，teardown 最后清理
+
+setup:
+  - request:
+      method: GET
+      url: https://httpbin.org/get
+  - response:
+      status_code: 200
+
+steps:
+  # 第 1 步：让服务端 Set-Cookie，session 自动记下
+  - request:
+      method: GET
+      url: https://httpbin.org/cookies/set?session_id=abc123
+  - response:
+      status_code: 200
+  # 第 2 步：不做任何设置，直接读 cookie —— 只有复用 Session 才能取回
+  - request:
+      method: GET
+      url: https://httpbin.org/cookies
+  - response:
+      status_code: 200
+      json:
+        cookies:
+          session_id: abc123
+
+teardown:
+  - request:
+      method: GET
+      url: https://httpbin.org/cookies/delete?session_id
+  - response:
+      status_code: 200
