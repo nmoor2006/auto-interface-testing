@@ -19,4 +19,8 @@ def test_api(yaml_file):
     env_config=load_env_config(settings.ENV)
     runner=Runner(env_config)
     with allure.step("执行测试步骤"):
-        runner.run(case_data["steps"])
+        runner.run(
+            case_data["steps"],
+            setup=case_data.get("setup"),
+            teardown=case_data.get("teardown"),
+        )

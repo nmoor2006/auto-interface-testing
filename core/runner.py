@@ -1,6 +1,8 @@
 import logging
 from typing import Any
 
+import requests
+
 from commons.extractor import extract_by_jsonpath, extract_by_regex
 from commons.requestor import send_request
 from commons.validator import validate_response
@@ -13,10 +15,26 @@ class Runner:
         self.base_url=env_config.get("base_url","")
         self.timeout=env_config.get("timeout",10)
         self.context: dict[str, Any]={}
+        # 用例级 Session：同一条用例内的多个 request 共享 cookie 与连接池
+        self.session=requests.Session()
 
-    def run(self,steps:list):
-        for step in steps:
-            self._execute_step(step)
+    def run(self,steps:list,setup:list|None=None,teardown:list|None=None)->None:
+        """执行用例：setup 前置 → steps 主流程 → teardown 清理（无论成败都执行）"""
+        try:
+            if setup:
+                for step in setup:
+                    self._execute_step(step)
+            for step in steps:
+                self._execute_step(step)
+        finally:
+            if teardown:
+                for step in teardown:
+                    self._execute_step(step)
+            self.close()
+
+    def close(self)->None:
+        """关闭 Session，释放连接池"""
+        self.session.close()
 
     def _execute_step(self,step:dict):
         for keyword,params in step.items():
@@ -46,7 +64,7 @@ class Runner:
 
         params.setdefault("timeout",self.timeout)#处理超时
 
-        resp=send_request(method,url,**params)
+        resp=send_request(method,url,session=self.session,**params)
         self.context["response"]=resp
         logger.info("当前响应对象已存入 context['response']")
 
