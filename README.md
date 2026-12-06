@@ -45,6 +45,7 @@ pytest project1/
 │   ├── article_detail.yaml
 │   ├── home_index.yaml
 │   ├── JSONPlaceholder.yaml
+│   ├── fakestore.yaml
 │   ├── login.yaml
 │   ├── login_wrong_pwd.yaml
 │   ├── search_by_category.yaml
@@ -361,10 +362,11 @@ pytest
 | `login.yaml` | 登录成功 + 未鉴权访问受限接口 | POST JSON 请求体、多步骤串联 |
 | `login_wrong_pwd.yaml` | 密码错误、密码格式不合法 | 负向用例、错误码断言 |
 | `JSONPlaceholder.yaml` | JSONPlaceholder 公开接口：GET 详情 → 提取标题 → POST 创建 | 完整 URL、jsonpath 提取、POST 请求体、201 状态码断言 |
+| `fakestore.yaml` | Fake Store API：登录拿 token → 商品列表/详情 → 带 Authorization 头访问用户 | 完整 URL、jsonpath 提取 token、headers 带变量、text 通配符断言数组 |
 | `session_demo.yaml` | httpbin：Set-Cookie → 复用 Session 读回 Cookie → teardown 删除 | setup/steps/teardown 生命周期、用例级 Session 复用 |
 
 > 其中前 5 条用例针对演示环境 `http://116.62.63.211/shop/api.php`（公开学习用商城接口）；
-> `JSONPlaceholder.yaml` 访问 [JSONPlaceholder](https://jsonplaceholder.typicode.com)，`session_demo.yaml` 访问 [httpbin](https://httpbin.org)，均通过完整 URL 演示第三方公开接口与 Session 复用。
+> `JSONPlaceholder.yaml` 访问 [JSONPlaceholder](https://jsonplaceholder.typicode.com)，`session_demo.yaml` 访问 [httpbin](https://httpbin.org)，`fakestore.yaml` 访问 [Fake Store API](https://fakestoreapi.com)，均通过完整 URL 演示第三方公开接口。
 
 ---
 
