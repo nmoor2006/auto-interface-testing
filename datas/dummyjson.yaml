@@ -1,0 +1,70 @@
+name: DummyJSON-登录获取token并查询商品
+description: >-
+  测试真实第三方电商接口 DummyJSON（https://dummyjson.com）：
+  ① POST /auth/login 登录，获取 accessToken（JWT）；
+  ② GET /products?limit=2 商品列表，提取第一个商品的 id 与标题；
+  ③ GET /products/${first_id} 商品详情，校验标题与提取的一致；
+  ④ 携带 Authorization: Bearer ${access_token} 访问 /auth/me，校验当前登录用户。
+steps:
+  # ---------- ① 登录，拿 JWT ----------
+  - request:
+      method: POST
+      url: https://dummyjson.com/auth/login
+      json:
+        username: emilys
+        password: emilyspass
+
+  - response:
+      status_code: 200
+
+  - extract:
+      access_token:
+        type: jsonpath
+        expr: $.accessToken
+      first_name:
+        type: jsonpath
+        expr: $.firstName
+
+  # ---------- ② 商品列表，提取第一个商品 ----------
+  - request:
+      method: GET
+      url: https://dummyjson.com/products
+      params:
+        limit: 2
+
+  - response:
+      status_code: 200
+      json:
+        limit: 2
+
+  - extract:
+      first_id:
+        type: jsonpath
+        expr: $.products[0].id
+      first_title:
+        type: jsonpath
+        expr: $.products[0].title
+
+  # ---------- ③ 商品详情，标题与提取值一致 ----------
+  - request:
+      method: GET
+      url: https://dummyjson.com/products/${first_id}
+
+  - response:
+      status_code: 200
+      json:
+        title: ${first_title}
+
+  # ---------- ④ 携带 Authorization 头访问受保护接口 ----------
+  - request:
+      method: GET
+      url: https://dummyjson.com/auth/me
+      headers:
+        Authorization: Bearer ${access_token}
+
+  - response:
+      status_code: 200
+      json:
+        id: 1
+        username: emilys
+        firstName: ${first_name}
