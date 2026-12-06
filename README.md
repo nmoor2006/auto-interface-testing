@@ -37,6 +37,10 @@ pytest project1/
 │   └── settings.py              # 项目路径与环境变量（DATA_DIR/LOG_DIR/ENV）
 ├── core/
 │   └── runner.py                # 用例执行引擎：关键字分发、变量替换、上下文管理
+├── domains/                     # 领域适配层（薄封装，语义化客户端）
+│   └── ecommerce/
+│       ├── client.py            # 电商客户端：登录/首页/分类/搜索/地区/文章
+│       └── example.py           # 真实调用示例（python -m domains.ecommerce.example）
 ├── datas/                       # ★ YAML 测试用例（自动收集执行）
 │   ├── article_detail.yaml
 │   ├── home_index.yaml
@@ -295,6 +299,35 @@ teardown:
 ```
 
 > 注意：`run()` 结束后 Session 已关闭，`Runner` 不可复用；`test_api.py` 每条用例都新建 Runner，因此无需手动管理。
+
+### 5.8 电商领域层：用 Python 客户端测真实电商接口
+
+除了 YAML 用例，框架还提供**电商领域层**（`domains/ecommerce/`），把「发请求 + 解析业务码」
+封装成语义化方法，测试代码可以直接面向业务写断言：
+
+```python
+from domains.ecommerce.client import EcommerceClient, EcommerceError
+
+client = EcommerceClient("http://116.62.63.211", timeout=10)
+r = client.categories()
+assert r.ok and r.data["category"][0]["name"] == "数码办公"
+client.close()
+```
+
+| 方法 | 参数 | 说明 |
+| --- | --- | --- |
+| `login(account, pwd, login_type)` | 账号 / 密码 / 登录方式 | 登录，业务失败抛 `EcommerceError` |
+| `home()` | 无 | 首页导航、轮播图 |
+| `categories()` | 无 | 商品分类列表 |
+| `search(keyword, category_id, brand_id, page)` | 关键词 / 分类 / 品牌 / 页码 | 搜索与筛选，返回品牌、分类、价格区间、规格 |
+| `regions()` | 无 | 地区数据 |
+| `article(article_id)` | 文章 ID | 文章详情与上下篇 |
+| `close()` | 无 | 关闭 Session |
+
+- 每个方法返回 `EcommerceResult`：`.status_code`（HTTP 码）、`.code`（业务码）、`.msg`、`.data`、`.raw`，`.ok` 判断业务成功；
+- 业务码非 0 时抛 `EcommerceError`（`.code` / `.msg` / `.service`），与 HTTP 错误（`raise_for_status`）区分；
+- 接入真实系统时改 `base_url` / `service_path` / `service_param` 三个构造参数即可；
+- 运行示例：`python -m domains.ecommerce.example`（真实调用演示商城）；离线单测在 `tests/test_ecommerce_client.py`。
 
 ---
 
