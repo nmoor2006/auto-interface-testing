@@ -40,7 +40,7 @@ jobs:
         run: ruff check .
 
       - name: 类型检查（mypy）
-        run: mypy core commons config domains
+        run: mypy core commons config domains doc2case
 
       - name: 执行框架单测
         run: |

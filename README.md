@@ -61,6 +61,11 @@ pytest project1/
 │   ├── test_runner_request.py   # 请求构造与 URL 拼接（monkeypatch）
 │   ├── test_runner_variables.py # ${变量} 替换
 │   └── test_validator.py        # JSON 子集断言
+├── doc2case/                    # 文档驱动用例生成工具（开发中）
+│   ├── openapi_parser.py        # OpenAPI 3.0 文档 → 接口清单
+│   ├── cli.py                   # 命令行入口（python -m doc2case.cli）
+│   └── samples/
+│       └── petstore-mini.json   # 解析示例（最小 OpenAPI 文档）
 ├── logs/                        # 运行日志（已 gitignore）
 ├── report/                      # Allure 结果（已 gitignore）
 ├── .github/
@@ -100,7 +105,7 @@ pip install -r requirements-dev.txt
 ```bash
 ruff check .                  # 代码风格检查（规则见 pyproject.toml）
 ruff format . --check         # 格式检查（去掉 --check 可自动格式化）
-mypy core commons config      # 类型检查
+mypy core commons config domains doc2case   # 类型检查
 pytest tests -o addopts=""    # 框架单元测试（39 条，纯本地不发网络请求）
 ```
 
@@ -392,7 +397,31 @@ pytest
 
 ---
 
-## 十、说明
+## 十、文档驱动用例生成（doc2case，开发中）
+
+`doc2case/` 是「文档驱动用例生成」工具的起步：**输入 OpenAPI 3.0 文档，输出统一的接口清单**，
+后续阶段会基于接口清单自动生成 YAML 用例、调用本框架执行、对外提供 Web 界面。
+
+```bash
+python -m doc2case.cli doc2case/samples/petstore-mini.json     # 打印接口清单
+python -m doc2case.cli openapi.yaml --out interfaces.json      # 写入文件
+```
+
+每个接口包含以下字段：
+
+| 字段 | 说明 |
+| --- | --- |
+| `method` / `path` | 请求方法与路径 |
+| `operationId` / `summary` / `tags` | 文档中的标识、说明、分组 |
+| `parameters` | 合并 path 级与 operation 级参数，解析 `$ref`，含 `in`、`required`、`type`、`example` |
+| `request_body` | 请求体（按媒体类型拆分，解析 `$ref`） |
+| `responses` | 响应（状态码 → 描述 + 媒体类型 + schema） |
+
+要求与限制：只支持本地 `$ref`（`#/components/...`）；暂不支持回调、Webhook，以及 `oneOf/anyOf/allOf` 的展开合并。
+
+---
+
+## 十一、说明
 
 本仓库为开源学习项目，代码与用例仅供个人学习与交流使用，欢迎参考、交流与指正。
 用例中的账号密码均为演示环境的公开测试账号，不涉及任何真实用户数据。

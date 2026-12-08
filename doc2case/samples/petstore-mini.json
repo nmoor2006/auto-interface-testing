@@ -1,0 +1,118 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Mini Petstore",
+    "version": "1.0.0",
+    "description": "doc2case 解析示例：一个最小可用的 OpenAPI 3.0 文档"
+  },
+  "servers": [
+    { "url": "https://petstore.example.com/api" }
+  ],
+  "paths": {
+    "/pets": {
+      "get": {
+        "summary": "列出宠物",
+        "operationId": "listPets",
+        "tags": ["pet"],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "返回数量上限",
+            "schema": { "type": "integer", "example": 10 }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "按状态过滤",
+            "schema": { "type": "string", "enum": ["available", "sold"] }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Pet" }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "创建宠物",
+        "operationId": "createPet",
+        "tags": ["pet"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/NewPet" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "已创建",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Pet" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pets/{petId}": {
+      "parameters": [
+        {
+          "name": "petId",
+          "in": "path",
+          "required": true,
+          "description": "宠物 ID",
+          "schema": { "type": "string" }
+        }
+      ],
+      "get": {
+        "summary": "查询单个宠物",
+        "operationId": "getPet",
+        "tags": ["pet"],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Pet" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Pet": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "name": { "type": "string" },
+          "status": { "type": "string" }
+        }
+      },
+      "NewPet": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string" },
+          "status": { "type": "string" }
+        }
+      }
+    }
+  }
+}
