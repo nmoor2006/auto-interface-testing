@@ -63,6 +63,8 @@ pytest project1/
 │   └── test_validator.py        # JSON 子集断言
 ├── doc2case/                    # 文档驱动用例生成工具（开发中）
 │   ├── openapi_parser.py        # OpenAPI 3.0 文档 → 接口清单
+│   ├── generator.py             # 接口清单 → YAML 用例（纯函数）
+│   ├── generate.py              # 命令行入口（python -m doc2case.generate）
 │   ├── cli.py                   # 命令行入口（python -m doc2case.cli）
 │   └── samples/
 │       └── petstore-mini.json   # 解析示例（最小 OpenAPI 文档）
@@ -399,19 +401,41 @@ pytest
 
 ## 十、文档驱动用例生成（doc2case，开发中）
 
-`doc2case/` 是「文档驱动用例生成」工具的起步：**输入 OpenAPI 3.0 文档，输出统一的接口清单**，
-后续阶段会基于接口清单自动生成 YAML 用例、调用本框架执行、对外提供 Web 界面。
+`doc2case/` 是「文档驱动用例生成」工具：**第一步把 OpenAPI 3.0 文档解析成接口清单，第二步把接口清单生成 YAML 用例**，
+后续阶段会调用本框架执行、对外提供 Web 界面。
 
 ```bash
+# 第一步：解析文档 → 接口清单
 python -m doc2case.cli doc2case/samples/petstore-mini.json     # 打印接口清单
 python -m doc2case.cli openapi.yaml --out interfaces.json      # 写入文件
+
+# 第二步：接口清单 → YAML 用例（默认写入 datas/gen/）
+python -m doc2case.generate interfaces.json --out-dir datas/gen
 ```
+
+生成参数：
+
+- `--assert-level status|fields`：只断状态码 / 状态码 + 关键字段（默认 fields）；
+- `--dry-run` 只打印不落盘；`--force` 覆盖已存在文件。
+
+生成规则（简版）：
+
+- 参数值优先级：`example` > `enum[0]` > 按类型默认值（integer=1、string="test"、boolean=true、array=[值]）；
+- query/header：required 必带；可选参数带 `example` 的才带；
+- 请求体：取 `application/json` schema 生成；path 参数 `{name}` 替换为示例值；
+- 断言：取第一个 2xx 状态码；`fields` 级别再断言响应 schema 的 `required` 字段（缺省取前 3 个）；
+  数组响应只断言状态码（避免「长度 + 逐项」全量比较的误报）；
+- 无法生成的接口（OPTIONS/HEAD、非 JSON 请求体、无 2xx）跳过并打印原因。
+
+生成的用例是**草稿**：schema 缺 `example` 时用类型默认值，真实字段通常需要人工微调；
+`datas/gen/` 不参与 `datas/*.yaml` 自动收集，避免生成物污染手写用例与 CI；鉴权链路（登录拿 token）留到后续阶段。
 
 每个接口包含以下字段：
 
 | 字段 | 说明 |
 | --- | --- |
 | `method` / `path` | 请求方法与路径 |
+| `server_url` | 文档 `servers[0].url`（生成用例时作为 base_url 前缀） |
 | `operationId` / `summary` / `tags` | 文档中的标识、说明、分组 |
 | `parameters` | 合并 path 级与 operation 级参数，解析 `$ref`，含 `in`、`required`、`type`、`example` |
 | `request_body` | 请求体（按媒体类型拆分，解析 `$ref`） |
