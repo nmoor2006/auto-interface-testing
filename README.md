@@ -67,8 +67,10 @@ pytest project1/
 │   ├── generate.py              # 命令行入口（python -m doc2case.generate）
 │   ├── run.py                   # 一条龙入口（python -m doc2case.run）
 │   ├── cli.py                   # 命令行入口（python -m doc2case.cli）
+│   ├── auth.py                  # 鉴权配置：登录步骤、token 注入
 │   └── samples/
-│       └── petstore-mini.json   # 解析示例（最小 OpenAPI 文档）
+│       ├── petstore-mini.json   # 解析示例（最小 OpenAPI 文档）
+│       └── dummyjson-auth.json  # 鉴权示例（DummyJSON /auth/me）
 ├── logs/                        # 运行日志（已 gitignore）
 ├── report/                      # Allure 结果（已 gitignore）
 ├── .github/
@@ -402,8 +404,7 @@ pytest
 
 ## 十、文档驱动用例生成（doc2case，开发中）
 
-`doc2case/` 是「文档驱动用例生成」工具：**第一步把 OpenAPI 3.0 文档解析成接口清单，第二步把接口清单生成 YAML 用例，第三步一条龙自动执行并汇总结果**，
-后续阶段会对外提供 Web 界面。
+`doc2case/` 是「文档驱动用例生成」工具：**第一步把 OpenAPI 3.0 文档解析成接口清单，第二步把接口清单生成 YAML 用例，第三步一条龙自动执行并汇总结果，第四步按 `security` 声明生成登录前置并注入 token**，后续阶段会对外提供 Web 界面。
 
 ```bash
 # 一条龙（推荐）：解析 → 生成 → 执行 → 汇总
@@ -416,10 +417,19 @@ python -m doc2case.cli openapi.yaml --out interfaces.json      # 写入文件
 
 # 第二步：接口清单 → YAML 用例（默认写入 datas/gen/）
 python -m doc2case.generate interfaces.json --out-dir datas/gen
+
+# 第四步：带鉴权的一条龙（登录 → 提取 token → Authorization: Bearer ${token}）
+python -m doc2case.run openapi.json --login-url https://dummyjson.com/auth/login \
+  --login-json '{"username":"emilys","password":"emilyspass"}' --token-path $.accessToken
 ```
 
 一条龙参数：`--out-dir` 用例落盘目录（默认临时目录、跑完自动清理）、`--assert-level status|fields`、
 `--base-url`、`--timeout`、`--summary` 把逐条结果写成 JSON、`--keep` 保留临时目录。全部用例通过退出码为 0，否则为 1。
+
+鉴权参数（受保护接口才会用到）：`--login-url` 登录接口；`--login-method`（默认 POST）；`--login-params` /
+`--login-json` / `--login-headers` 登录请求；`--login-status` 登录成功状态码（默认 200）；
+`--token-path` 从登录响应提取 token 的 jsonpath（默认 `$.token`）。未提供 `--login-url` 时，
+受保护用例会注明「需要鉴权」但不会携带 token。
 
 生成参数：
 
@@ -433,10 +443,31 @@ python -m doc2case.generate interfaces.json --out-dir datas/gen
 - 请求体：取 `application/json` schema 生成；path 参数 `{name}` 替换为示例值；
 - 断言：取第一个 2xx 状态码；`fields` 级别再断言响应 schema 的 `required` 字段（缺省取前 3 个）；
   数组响应只断言状态码（避免「长度 + 逐项」全量比较的误报）；
+- 鉴权：接口声明 `security`（或继承全局 security）时优先取第一个 header/query 型 scheme；
+  提供登录参数则生成 `setup`（登录 → 提取 token），并给请求加 `Authorization: Bearer ${token}`（或 apiKey `header`/`query`）；
+  未提供登录参数则只加说明；`security: []` 视为公开接口；
 - 无法生成的接口（OPTIONS/HEAD、非 JSON 请求体、无 2xx）跳过并打印原因。
 
 生成的用例是**草稿**：schema 缺 `example` 时用类型默认值，真实字段通常需要人工微调；
-`datas/gen/` 不参与 `datas/*.yaml` 自动收集，避免生成物污染手写用例与 CI；鉴权链路（登录拿 token）留到后续阶段。
+`datas/gen/` 不参与 `datas/*.yaml` 自动收集，避免生成物污染手写用例与 CI；鉴权链路已支持（见上面的登录参数），示意如下：
+
+```yaml
+name: getCurrentUser-当前登录用户
+setup:                          # 登录 → 提取 token，由 --login-* 参数生成
+  - request:
+      method: POST
+      url: https://dummyjson.com/auth/login
+      json: { username: emilys, password: emilyspass }
+  - response: { status_code: 200 }
+  - extract:
+      token: { type: jsonpath, expr: $.accessToken }
+steps:
+  - request:
+      method: GET
+      url: https://dummyjson.com/auth/me
+      headers: { Authorization: Bearer ${token} }   # 受保护接口自动注入
+  - response: { status_code: 200 }
+```
 
 每个接口包含以下字段：
 
