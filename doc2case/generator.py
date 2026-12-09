@@ -12,6 +12,8 @@ from typing import Any
 
 import yaml
 
+from doc2case.auth import AuthConfig, apply_auth, build_login_setup
+
 JSON_MEDIA_TYPE = "application/json"
 DEFAULT_ASSERT_LEVEL = "fields"
 
@@ -151,7 +153,10 @@ def build_response(interface: dict[str, Any], assert_level: str = DEFAULT_ASSERT
 
 
 def generate_case(
-    interface: dict[str, Any], assert_level: str = DEFAULT_ASSERT_LEVEL, base_url: str | None = None
+    interface: dict[str, Any],
+    assert_level: str = DEFAULT_ASSERT_LEVEL,
+    base_url: str | None = None,
+    auth_config: AuthConfig | None = None,
 ) -> tuple[dict[str, Any] | None, str]:
     """生成单条用例；返回 (case, "") 或 (None, 跳过原因)。"""
     method = str(interface.get("method", "")).upper()
@@ -168,6 +173,11 @@ def generate_case(
     if request is None:
         return None, "跳过：无法构造请求"
 
+    auth = interface.get("auth") or []
+    secured = bool(auth_config) and bool(auth)
+    if secured:
+        apply_auth(request, auth)
+
     response = build_response(interface, assert_level)
     if response is None:
         return None, "跳过：没有 2xx 响应"
@@ -177,12 +187,17 @@ def generate_case(
     description = f"来源 OpenAPI：{method} {interface.get('path', '')}"
     if operation_id:
         description += f"（operationId={operation_id}）"
+    if auth and not secured:
+        description += "；需要鉴权（未提供 --login-url，用例未携带 token）"
 
-    return {
+    case: dict[str, Any] = {
         "name": f"自动生成-{summary}",
         "description": description,
         "steps": [{"request": request}, {"response": response}],
-    }, ""
+    }
+    if secured:
+        case["setup"] = build_login_setup(auth_config)
+    return case, ""
 
 
 def _filename(interface: dict[str, Any], used: set[str]) -> str:
@@ -211,12 +226,13 @@ def generate_cases(
     """批量生成：返回 (用例列表 [{filename, case}], 跳过列表 [(source, reason)])。"""
     assert_level = (options or {}).get("assert_level", DEFAULT_ASSERT_LEVEL)
     base_url = (options or {}).get("base_url")
+    auth_config = (options or {}).get("auth")
     cases: list[dict[str, Any]] = []
     skipped: list[tuple[str, str]] = []
     used: set[str] = set()
     for interface in interfaces:
         source = f"{interface.get('method')} {interface.get('path')}"
-        case, reason = generate_case(interface, assert_level, base_url)
+        case, reason = generate_case(interface, assert_level, base_url, auth_config)
         if case is None:
             skipped.append((source, reason))
             continue

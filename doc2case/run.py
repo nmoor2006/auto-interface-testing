@@ -17,6 +17,7 @@ from typing import Any
 
 from commons.yaml_loader import read_yaml
 from core.runner import Runner
+from doc2case.auth import add_auth_arguments, build_auth_config
 from doc2case.generator import generate_cases, write_cases
 from doc2case.openapi_parser import load_openapi, parse_openapi
 
@@ -77,6 +78,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timeout", type=int, default=10, help="请求超时秒数")
     parser.add_argument("--summary", default=None, help="把结果 JSON 写到该文件")
     parser.add_argument("--keep", action="store_true", help="保留临时工作目录")
+    add_auth_arguments(parser)
     args = parser.parse_args(argv)
 
     started = time.perf_counter()
@@ -85,7 +87,12 @@ def main(argv: list[str] | None = None) -> int:
     print(f"[1/3] 解析：{len(interfaces)} 个接口")
 
     cases, skipped = generate_cases(
-        interfaces, {"assert_level": args.assert_level, "base_url": args.base_url}
+        interfaces,
+        {
+            "assert_level": args.assert_level,
+            "base_url": args.base_url,
+            "auth": build_auth_config(args),
+        },
     )
     print(f"[2/3] 生成：{len(cases)} 条（跳过 {len(skipped)} 条）")
 

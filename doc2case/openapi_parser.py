@@ -120,6 +120,49 @@ def _extract_responses(doc: dict[str, Any], operation: dict[str, Any]) -> dict[s
     return result
 
 
+def _security_schemes(doc: dict[str, Any]) -> dict[str, Any]:
+    components = doc.get("components") or {}
+    return components.get("securitySchemes") or {}
+
+
+def _normalize_scheme(name: str, scheme: dict[str, Any]) -> dict[str, Any] | None:
+    """把 securityScheme 归一化成「怎么携带 token」：header 或 query、前缀是什么。"""
+    scheme_type = scheme.get("type")
+    if scheme_type == "apiKey":
+        where = scheme.get("in")
+        if where == "header":
+            return {"name": name, "type": "apiKey", "in": "header", "header": scheme.get("name", ""), "prefix": ""}
+        if where == "query":
+            return {"name": name, "type": "apiKey", "in": "query", "param": scheme.get("name", ""), "prefix": ""}
+        return None
+    if scheme_type == "http":
+        if str(scheme.get("scheme", "")).lower() == "bearer":
+            return {"name": name, "type": "http", "in": "header", "header": "Authorization", "prefix": "Bearer "}
+        return {"name": name, "type": "http", "in": "header", "header": "Authorization", "prefix": ""}
+    if scheme_type == "oauth2":
+        return {"name": name, "type": "oauth2", "in": "header", "header": "Authorization", "prefix": "Bearer "}
+    return None
+
+
+def _extract_security(doc: dict[str, Any], operation: dict[str, Any]) -> list[dict[str, Any]]:
+    """解析 security 声明：operation 级优先，其次文档级；空列表表示公开接口。"""
+    requirements = operation.get("security", doc.get("security"))
+    if requirements is None:
+        return []
+    schemes = _security_schemes(doc)
+    specs: list[dict[str, Any]] = []
+    for requirement in requirements:
+        if not isinstance(requirement, dict):
+            continue
+        for scheme_name in requirement:
+            scheme = _resolve(schemes.get(scheme_name) or {}, doc)
+            spec = _normalize_scheme(str(scheme_name), scheme)
+            if spec:
+                specs.append(spec)
+                break
+    return specs
+
+
 def parse_openapi(doc: dict[str, Any]) -> list[dict[str, Any]]:
     """把 OpenAPI 3.0 文档解析成接口清单。"""
     interfaces: list[dict[str, Any]] = []
@@ -142,6 +185,7 @@ def parse_openapi(doc: dict[str, Any]) -> list[dict[str, Any]]:
                     "parameters": _extract_parameters(doc, path_item, operation),
                     "request_body": _extract_request_body(doc, operation),
                     "responses": _extract_responses(doc, operation),
+                    "auth": _extract_security(doc, operation),
                 }
             )
     return interfaces

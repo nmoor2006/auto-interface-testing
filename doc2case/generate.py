@@ -11,6 +11,7 @@ import argparse
 import json
 from pathlib import Path
 
+from doc2case.auth import add_auth_arguments, build_auth_config
 from doc2case.generator import generate_cases, write_cases
 
 
@@ -22,10 +23,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--base-url", default=None, help="文档 server 是相对地址时，用来拼出完整 URL")
     parser.add_argument("--dry-run", action="store_true", help="只打印将要生成的文件，不落盘")
     parser.add_argument("--force", action="store_true", help="覆盖已存在的文件")
+    add_auth_arguments(parser)
     args = parser.parse_args(argv)
 
     interfaces = json.loads(Path(args.interfaces).read_text(encoding="utf-8"))
-    cases, skipped = generate_cases(interfaces, {"assert_level": args.assert_level, "base_url": args.base_url})
+    cases, skipped = generate_cases(
+        interfaces,
+        {
+            "assert_level": args.assert_level,
+            "base_url": args.base_url,
+            "auth": build_auth_config(args),
+        },
+    )
 
     out_dir = Path(args.out_dir)
     written, skipped_existing = write_cases(cases, out_dir, force=args.force, dry_run=args.dry_run)
