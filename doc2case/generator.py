@@ -7,7 +7,10 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from typing import Any
+
+import yaml
 
 JSON_MEDIA_TYPE = "application/json"
 DEFAULT_ASSERT_LEVEL = "fields"
@@ -219,3 +222,25 @@ def generate_cases(
             continue
         cases.append({"filename": _filename(interface, used), "case": case})
     return cases, skipped
+
+
+def write_cases(
+    cases: list[dict[str, Any]],
+    out_dir: Path,
+    force: bool = False,
+    dry_run: bool = False,
+) -> tuple[list[Path], list[Path]]:
+    """把生成结果写到目录；返回 (已写入路径, 跳过路径)。dry_run 时只返回预览路径、不落盘。"""
+    if not dry_run:
+        out_dir.mkdir(parents=True, exist_ok=True)
+    written: list[Path] = []
+    skipped: list[Path] = []
+    for item in cases:
+        target = out_dir / item["filename"]
+        if target.exists() and not force:
+            skipped.append(target)
+            continue
+        if not dry_run:
+            target.write_text(yaml.safe_dump(item["case"], allow_unicode=True, sort_keys=False), encoding="utf-8")
+        written.append(target)
+    return written, skipped

@@ -11,9 +11,7 @@ import argparse
 import json
 from pathlib import Path
 
-import yaml
-
-from doc2case.generator import generate_cases
+from doc2case.generator import generate_cases, write_cases
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -30,21 +28,13 @@ def main(argv: list[str] | None = None) -> int:
     cases, skipped = generate_cases(interfaces, {"assert_level": args.assert_level, "base_url": args.base_url})
 
     out_dir = Path(args.out_dir)
-    written = 0
-    for item in cases:
-        target = out_dir / item["filename"]
-        if target.exists() and not args.force:
-            print(f"跳过已存在（加 --force 覆盖）：{target}")
-            continue
-        if args.dry_run:
-            print(f"[dry-run] 将写入 {target}")
-            continue
-        out_dir.mkdir(parents=True, exist_ok=True)
-        target.write_text(yaml.safe_dump(item["case"], allow_unicode=True, sort_keys=False), encoding="utf-8")
-        written += 1
-        print(f"已生成：{target}")
+    written, skipped_existing = write_cases(cases, out_dir, force=args.force, dry_run=args.dry_run)
+    for target in written:
+        print(f"[dry-run] 将写入 {target}" if args.dry_run else f"已生成：{target}")
+    for target in skipped_existing:
+        print(f"跳过已存在（加 --force 覆盖）：{target}")
 
-    print(f"完成：生成 {written} 条，跳过 {len(skipped)} 条")
+    print(f"完成：生成 {len(written)} 条，跳过 {len(skipped)} 条")
     for source, reason in skipped:
         print(f"  - {source}：{reason}")
     return 0
