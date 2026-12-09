@@ -4,6 +4,7 @@ import json
 
 import yaml
 
+from doc2case.auth import AuthConfig
 from doc2case.generate import main
 from doc2case.generator import build_request, build_response, default_value, generate_case, generate_cases
 
@@ -219,3 +220,74 @@ def test_cli_dry_run_writes_nothing(tmp_path):
 
     assert main([str(source), "--out-dir", str(out_dir), "--dry-run"]) == 0
     assert not out_dir.exists()
+
+
+BEARER = {"name": "bearerAuth", "type": "http", "in": "header", "header": "Authorization", "prefix": "Bearer "}
+
+
+def test_secured_case_gets_login_setup_and_header():
+    interface = make_interface(auth=[BEARER])
+    config = AuthConfig(url="https://x/api/login", json={"u": "a"}, token_path="$.accessToken")
+
+    case, reason = generate_case(interface, "status", None, config)
+
+    assert reason == ""
+    assert case["steps"][0]["request"]["headers"]["Authorization"] == "Bearer ${token}"
+    assert case["setup"][0]["request"]["url"] == "https://x/api/login"
+    assert case["setup"][2]["extract"]["token"]["expr"] == "$.accessToken"
+
+
+def test_secured_case_without_config_adds_note_and_no_token():
+    interface = make_interface(auth=[BEARER])
+
+    case, _ = generate_case(interface, "status")
+
+    assert "未提供 --login-url" in case["description"]
+    assert "headers" not in case["steps"][0]["request"]
+    assert "setup" not in case
+
+
+def test_query_auth_injected():
+    interface = make_interface(auth=[{"in": "query", "param": "api_key", "prefix": ""}])
+    config = AuthConfig(url="https://x/login")
+
+    case, _ = generate_case(interface, "status", None, config)
+
+    assert case["steps"][0]["request"]["params"]["api_key"] == "${token}"
+
+
+def test_public_interface_gets_no_setup_even_with_config():
+    interface = make_interface()  # 未声明 security
+    config = AuthConfig(url="https://x/login")
+
+    case, _ = generate_case(interface, "status", None, config)
+
+    assert "setup" not in case
+    assert "headers" not in case["steps"][0]["request"]
+
+
+def test_cli_accepts_login_options(tmp_path):
+    source = tmp_path / "interfaces.json"
+    source.write_text(json.dumps([make_interface(auth=[BEARER])], ensure_ascii=False), encoding="utf-8")
+    out_dir = tmp_path / "gen"
+
+    code = main(
+        [
+            str(source),
+            "--out-dir",
+            str(out_dir),
+            "--assert-level",
+            "status",
+            "--login-url",
+            "https://x/api/login",
+            "--login-json",
+            '{"u": "a"}',
+            "--token-path",
+            "$.accessToken",
+        ]
+    )
+
+    assert code == 0
+    data = yaml.safe_load((out_dir / "listPets.yaml").read_text(encoding="utf-8"))
+    assert data["setup"][0]["request"]["url"] == "https://x/api/login"
+    assert data["steps"][0]["request"]["headers"]["Authorization"] == "Bearer ${token}"

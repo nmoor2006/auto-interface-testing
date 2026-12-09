@@ -119,3 +119,59 @@ def test_server_url_extracted():
     }
     interfaces = parse_openapi(doc)
     assert interfaces[0]["server_url"] == "https://api.example.com/v1"
+
+
+SECURED_DOC = {
+    "openapi": "3.0.3",
+    "components": {
+        "securitySchemes": {
+            "bearerAuth": {"type": "http", "scheme": "bearer"},
+            "apiKeyAuth": {"type": "apiKey", "in": "header", "name": "X-API-Key"},
+            "queryKey": {"type": "apiKey", "in": "query", "name": "api_key"},
+            "cookieAuth": {"type": "apiKey", "in": "cookie", "name": "session"},
+        }
+    },
+    "security": [{"bearerAuth": []}],
+    "paths": {
+        "/me": {"get": {"responses": {"200": {"description": "ok"}}}},
+        "/open": {"get": {"security": [], "responses": {"200": {"description": "ok"}}}},
+        "/keyed": {"get": {"security": [{"apiKeyAuth": []}], "responses": {"200": {"description": "ok"}}}},
+        "/query": {"get": {"security": [{"queryKey": []}], "responses": {"200": {"description": "ok"}}}},
+        "/cookie": {"get": {"security": [{"cookieAuth": []}], "responses": {"200": {"description": "ok"}}}},
+    },
+}
+
+
+def _by_path(doc, path):
+    return {item["path"]: item for item in parse_openapi(doc)}[path]
+
+
+def test_security_inherited_from_root():
+    auth = _by_path(SECURED_DOC, "/me")["auth"]
+    assert auth == [{"name": "bearerAuth", "type": "http", "in": "header", "header": "Authorization", "prefix": "Bearer "}]
+
+
+def test_operation_security_empty_means_public():
+    assert _by_path(SECURED_DOC, "/open")["auth"] == []
+
+
+def test_api_key_header_scheme():
+    auth = _by_path(SECURED_DOC, "/keyed")["auth"]
+    assert auth[0]["in"] == "header"
+    assert auth[0]["header"] == "X-API-Key"
+    assert auth[0]["prefix"] == ""
+
+
+def test_api_key_query_scheme():
+    auth = _by_path(SECURED_DOC, "/query")["auth"]
+    assert auth[0]["in"] == "query"
+    assert auth[0]["param"] == "api_key"
+
+
+def test_unsupported_scheme_ignored():
+    assert _by_path(SECURED_DOC, "/cookie")["auth"] == []
+
+
+def test_no_security_declared_means_empty():
+    doc = {"openapi": "3.0.3", "paths": {"/ping": {"get": {"responses": {"200": {"description": "ok"}}}}}}
+    assert parse_openapi(doc)[0]["auth"] == []

@@ -107,3 +107,53 @@ def test_main_returns_nonzero_when_case_fails(tmp_path, monkeypatch):
     code = main([str(doc_file), "--out-dir", str(tmp_path / "cases"), "--keep"])
 
     assert code == 1
+
+
+def test_main_with_login_generates_setup_and_passes(tmp_path, monkeypatch):
+    doc = {
+        "openapi": "3.0.3",
+        "servers": [{"url": "https://api.example.com"}],
+        "components": {"securitySchemes": {"bearerAuth": {"type": "http", "scheme": "bearer"}}},
+        "security": [{"bearerAuth": []}],
+        "paths": {
+            "/me": {
+                "get": {
+                    "operationId": "me",
+                    "summary": "当前用户",
+                    "responses": {"200": {"description": "ok"}},
+                }
+            }
+        },
+    }
+    doc_file = tmp_path / "doc.json"
+    doc_file.write_text(json.dumps(doc), encoding="utf-8")
+    out = tmp_path / "cases"
+
+    def fake_send(method, url, **kwargs):
+        if "login" in url:
+            return FakeResponse({"token": "abc"})
+        return FakeResponse({"id": 1})
+
+    monkeypatch.setattr("core.runner.send_request", fake_send)
+
+    code = main(
+        [
+            str(doc_file),
+            "--out-dir",
+            str(out),
+            "--assert-level",
+            "status",
+            "--login-url",
+            "https://api.example.com/login",
+            "--login-json",
+            '{"u": "a"}',
+            "--token-path",
+            "$.token",
+            "--keep",
+        ]
+    )
+
+    assert code == 0
+    text = (out / "me.yaml").read_text(encoding="utf-8")
+    assert "Bearer ${token}" in text
+    assert "https://api.example.com/login" in text
