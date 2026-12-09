@@ -1,6 +1,6 @@
 # 框架自身单测
 
-本目录是接口自动化测试框架的**自身单元测试**：只测框架代码（`commons/`、`core/`），
+本目录是接口自动化测试框架的**自身单元测试**：只测框架代码（`commons/`、`core/`、`doc2case/`），
 不联网、不依赖演示商城，全部离线运行（毫秒级）。
 
 ## 运行方式
@@ -33,8 +33,12 @@ python -m pytest tests/test_runner_extract.py::test_extract_multiple_variables -
 | `test_runner_lifecycle.py` | `core/runner.py` | `run()` 生命周期与 Session（setup/teardown、close、session 传递） |
 | `test_runner_request.py` | `core/runner.py` | `_do_request`（monkeypatch 拦截 `send_request`，测 URL 拼接与参数传递） |
 | `test_runner_dispatch.py` | `core/runner.py` | `_execute_step` 关键字分发 |
+| `test_doc2case_parser.py` | `doc2case/openapi_parser.py` | OpenAPI 解析：参数 / 请求体 / 响应 / `$ref` / security |
+| `test_doc2case_generator.py` | `doc2case/generator.py` | YAML 生成规则与断言级别 |
+| `test_doc2case_auth.py` | `doc2case/auth.py` | 鉴权链路（security → 登录 → token → Authorization） |
+| `test_doc2case_run.py` | `doc2case/run.py` | 一条龙执行与结果汇总 |
 
-共 39 条用例，与 `testcases/` 下依赖网络的接口用例完全解耦。
+共 92 条用例，与 `testcases/` 下依赖网络的接口用例完全解耦。
 
 ## 编写约定
 
