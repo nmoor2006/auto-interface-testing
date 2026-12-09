@@ -65,6 +65,7 @@ pytest project1/
 │   ├── openapi_parser.py        # OpenAPI 3.0 文档 → 接口清单
 │   ├── generator.py             # 接口清单 → YAML 用例（纯函数）
 │   ├── generate.py              # 命令行入口（python -m doc2case.generate）
+│   ├── run.py                   # 一条龙入口（python -m doc2case.run）
 │   ├── cli.py                   # 命令行入口（python -m doc2case.cli）
 │   └── samples/
 │       └── petstore-mini.json   # 解析示例（最小 OpenAPI 文档）
@@ -401,10 +402,14 @@ pytest
 
 ## 十、文档驱动用例生成（doc2case，开发中）
 
-`doc2case/` 是「文档驱动用例生成」工具：**第一步把 OpenAPI 3.0 文档解析成接口清单，第二步把接口清单生成 YAML 用例**，
-后续阶段会调用本框架执行、对外提供 Web 界面。
+`doc2case/` 是「文档驱动用例生成」工具：**第一步把 OpenAPI 3.0 文档解析成接口清单，第二步把接口清单生成 YAML 用例，第三步一条龙自动执行并汇总结果**，
+后续阶段会对外提供 Web 界面。
 
 ```bash
+# 一条龙（推荐）：解析 → 生成 → 执行 → 汇总
+python -m doc2case.run doc2case/samples/petstore-mini.json --assert-level status
+python -m doc2case.run openapi.json --base-url https://petstore3.swagger.io --summary result.json
+
 # 第一步：解析文档 → 接口清单
 python -m doc2case.cli doc2case/samples/petstore-mini.json     # 打印接口清单
 python -m doc2case.cli openapi.yaml --out interfaces.json      # 写入文件
@@ -412,6 +417,9 @@ python -m doc2case.cli openapi.yaml --out interfaces.json      # 写入文件
 # 第二步：接口清单 → YAML 用例（默认写入 datas/gen/）
 python -m doc2case.generate interfaces.json --out-dir datas/gen
 ```
+
+一条龙参数：`--out-dir` 用例落盘目录（默认临时目录、跑完自动清理）、`--assert-level status|fields`、
+`--base-url`、`--timeout`、`--summary` 把逐条结果写成 JSON、`--keep` 保留临时目录。全部用例通过退出码为 0，否则为 1。
 
 生成参数：
 
