@@ -48,6 +48,15 @@ def _resolve(obj: Any, doc: dict[str, Any]) -> Any:
     return obj
 
 
+def _server_url(doc: dict[str, Any]) -> str:
+    """取第一个 servers 的 url（作为生成用例时的 base_url）。"""
+    servers = doc.get("servers") or []
+    if isinstance(servers, list) and servers:
+        url = servers[0].get("url", "")
+        return str(url).rstrip("/") if url else ""
+    return ""
+
+
 def _extract_parameters(
     doc: dict[str, Any], path_item: dict[str, Any], operation: dict[str, Any]
 ) -> list[dict[str, Any]]:
@@ -63,6 +72,7 @@ def _extract_parameters(
                 "in": param.get("in"),
                 "required": bool(param.get("required", False)),
                 "type": schema.get("type", "string"),
+                "enum": schema.get("enum") or [],
                 "description": param.get("description", ""),
                 "example": param.get("example", schema.get("example")),
             }
@@ -123,6 +133,7 @@ def parse_openapi(doc: dict[str, Any]) -> list[dict[str, Any]]:
                 {
                     "method": method.upper(),
                     "path": path,
+                    "server_url": _server_url(doc),
                     "operationId": operation.get("operationId", ""),
                     "summary": operation.get("summary", ""),
                     "description": operation.get("description", ""),
