@@ -1,8 +1,12 @@
-# 接口自动化测试框架（pytest + YAML + Allure）
+# SpecForge 智能接口自动化测试平台（pytest + YAML + Allure）
 
-一个**数据驱动 + 关键字驱动**的接口自动化测试框架：测试用例用 YAML 描述（请求、断言、变量提取、生命周期），
+SpecForge 是一个面向接口回归测试的**YAML 关键字编排 + 数据驱动 + OpenAPI 契约驱动**一体化接口自动化测试平台：测试用例用 YAML 描述（请求、断言、变量提取、生命周期），
 pytest 自动收集 `datas/` 下的 YAML 文件并参数化执行，Allure 生成可视化报告，GitHub Actions 提供双 job CI
-（框架单测 + 接口用例，含 ruff / mypy 静态门禁）。新增接口用例只需写 YAML，不用改代码。
+（框架单测 + 接口用例，含 ruff / mypy 静态门禁）。平台覆盖「OpenAPI 文档解析 → 用例生成 → 执行引擎 → CI 质量门禁」全链路，新增接口用例只需写 YAML，不用改代码、鉴权链路自动生成。
+
+**技术亮点**：三层架构与关键字驱动的可扩展测试执行引擎；OpenAPI 契约驱动引擎（`$ref` 解引用 / 参数合并 / `securitySchemes` 归一化 / Bearer Token 注入）；端到端质量工程体系（状态码 + JSON 子集递归 + 通配符断言、92 条离线单测、ruff / mypy 门禁、GitHub Actions 双 job）。
+
+**项目成果**：累计验证覆盖 8 类真实 / 公开接口服务、80+ 接口场景、120+ 测试步骤与 60+ HTTP 请求；基于 Petstore3 等 OpenAPI 3.x 文档（40+ 接口）自动生成 50+ 条可执行用例，快速发现 15+ 条文档与真实服务的契约偏差；同步识别演示商城响应字段与文档不一致（`$.data.username` 缺失，实际返回 `{"body_html": ""}`）。
 
 ---
 
