@@ -1,8 +1,8 @@
 # SpecForge 契约驱动接口自动化测试框架（pytest + YAML + Allure）
 
-SpecForge 是一个面向接口回归测试的 OpenAPI 契约驱动接口自动化测试框架：测试用例用 YAML 描述（请求、断言、变量提取、生命周期），
+SpecForge 是一个以声明式 YAML 关键字编排与 OpenAPI 契约驱动为核心的接口自动化测试框架：测试用例用 YAML 描述（请求、断言、变量提取、生命周期），
 pytest 自动收集 `datas/` 下的 YAML 文件并参数化执行，Allure 生成可视化报告，GitHub Actions 提供双 job CI
-（框架单测 + 接口用例，含 ruff / mypy 静态门禁）。框架覆盖「OpenAPI 文档解析 → 用例生成 → 执行引擎 → CI 质量门禁」全链路，新增接口用例只需写 YAML，不用改代码、鉴权链路自动生成。
+（框架单测 + 接口用例，含 ruff / mypy 静态门禁）。框架将 OpenAPI 3.x 文档解析、策略化用例生成、鉴权链路编排、多维契约断言与 CI 质量门禁整合为自动化闭环，覆盖从接口文档到可执行用例、自动化执行与反馈的完整链路，新增接口用例只需写 YAML，不用改代码、鉴权链路自动生成。
 
 **技术亮点**：三层架构与关键字驱动的可扩展测试执行引擎；OpenAPI 契约驱动引擎（`$ref` 解引用 / 参数合并 / `securitySchemes` 归一化 / Bearer Token 注入）；端到端质量工程体系（状态码 + JSON 子集递归 + 通配符断言、92 条离线单测、ruff / mypy 门禁、GitHub Actions 双 job）。
 
